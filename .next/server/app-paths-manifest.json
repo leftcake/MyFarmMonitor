@@ -1,10 +1,11 @@
 {
   "/_not-found/page": "app/_not-found/page.js",
   "/api/auth/me/route": "app/api/auth/me/route.js",
-  "/connect/page": "app/connect/page.js",
   "/api/auth/steam/route": "app/api/auth/steam/route.js",
-  "/api/auth/steam/callback/route": "app/api/auth/steam/callback/route.js",
+  "/api/import/save/route": "app/api/import/save/route.js",
   "/page": "app/page.js",
-  "/settings/page": "app/settings/page.js",
-  "/api/sync/snapshot/route": "app/api/sync/snapshot/route.js"
+  "/api/auth/steam/callback/route": "app/api/auth/steam/callback/route.js",
+  "/api/sync/snapshot/route": "app/api/sync/snapshot/route.js",
+  "/connect/page": "app/connect/page.js",
+  "/settings/page": "app/settings/page.js"
 }
