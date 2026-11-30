@@ -1,15 +1,42 @@
-# Windows Sync Agent (development skeleton)
+# Windows Sync Agent
 
-The agent is intentionally read-only. It watches the Farm Together save directory, uploads JSON snapshots, and reports `.data`/`.bak` files as awaiting parser implementation.
+The agent watches Farm Together's save folder and uploads the original `.data` or `.bak` file to My Farm Monitor. It never edits or deletes game files. The web app parses the save and stores the resulting JSON snapshot locally under `.farm-monitor-data/`, separated by the signed-in Steam account.
 
-## First-time setup
+## Start the app
 
-1. Sign in to My Farm Monitor with Steam.
-2. Copy the authenticated session cookie from the browser only for local development.
-3. Run PowerShell:
+Run the web app on the same Windows computer:
 
 ```powershell
-.\sync-agent.ps1 -SaveDirectory "C:\path\to\Steam\userdata\...\673950\remote\farms" -ApiUrl "http://localhost:3000" -SessionCookie "farm_monitor_session=..."
+npm run dev
 ```
 
-The production agent should use a device-link flow instead of asking users to copy cookies. It should also use a database-backed sync token and the verified Steam identity.
+Sign in with Steam at `http://localhost:3000` first.
+
+## Run the agent
+
+Open PowerShell in the project's `agent` folder. The easiest way is to let the launcher find the Steam save directory automatically:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\start-agent.ps1
+```
+
+It searches the standard Steam locations for `userdata\*\673950\remote\Farms`, asks for the `farm_monitor_session` cookie, and starts watching. If Steam is installed elsewhere, pass the directory explicitly:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\sync-agent.ps1 `
+  -SaveDirectory 'C:\Program Files (x86)\Steam\userdata\YOUR_STEAM_ACCOUNT_FOLDER\673950\remote\Farms' `
+  -ApiUrl 'http://localhost:3000' `
+  -SessionCookie 'farm_monitor_session=PASTE_SESSION_VALUE_HERE'
+```
+
+You can also pass a different web server with `-ApiUrl 'https://your-domain.example'` or change the interval with `-IntervalSeconds 60`.
+
+The save folder may instead be `...\673950\remote`. Use the directory that contains `farm_0.data` and its `.bak` backup. In a local development session, the cookie value can be copied from the browser's developer tools under Application/Storage → Cookies. Keep it private; it grants access to the signed-in monitor account until it expires.
+
+The agent checks every 30 seconds by default. To change that, add `-IntervalSeconds 60`. It uploads a save when its modification time changes, preferring the newest `.data` or `.bak` file for each farm. Stop it with Ctrl+C.
+
+## Parsed fields and limits
+
+The current parser extracts farm level, coins, save time, crop IDs, per-tile local coordinates, growth points, and water levels. It uses the installed game's crop thresholds and applies the water, weather, and season estimate. Sprinkler acceleration is deliberately excluded and documented as a later enhancement. Snapshots are stored as local JSON; they are not yet backed by a production database.
