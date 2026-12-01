@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   }
 
   const steamId = claimedId.split('/').pop();
-  const next = NextResponse.redirect(`${appUrl}/settings?login=success`);
+  const next = NextResponse.redirect(`${appUrl}/connect?login=success`);
   next.cookies.set('farm_monitor_session', createSession(steamId || ''), {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',

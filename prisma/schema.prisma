@@ -1,0 +1,29 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id
+  steamId   String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  snapshots FarmSnapshot[]
+}
+
+model FarmSnapshot {
+  id         String   @id @default(cuid())
+  userId     String
+  farmId     String
+  sourceFile String
+  savedAt    DateTime?
+  receivedAt DateTime @default(now())
+  data       Json
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, farmId])
+  @@index([userId, receivedAt])
+}

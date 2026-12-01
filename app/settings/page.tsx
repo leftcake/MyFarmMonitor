@@ -1,63 +1,23 @@
 'use client';
-
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
 type SessionUser = { steamId: string; exp?: number } | null;
+type FarmSnapshot = { farmId: string; sourceFile: string; receivedAt: string; data: { farmLevel?: number; coins?: number; crops?: unknown[]; saveDate?: string } };
+const card: React.CSSProperties = { background:'#fff', border:'1px solid #e4e8dc', borderRadius:18, padding:24, marginTop:16 };
+const button: React.CSSProperties = { border:0, borderRadius:9, padding:'10px 14px', cursor:'pointer', fontWeight:700 };
 
-export default function SettingsPage() {
-  const [user, setUser] = useState<SessionUser>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetch('/api/auth/me')
-      .then(response => response.json())
-      .then(data => setUser(data.user))
-      .finally(() => setLoading(false));
-  }, []);
-
-  return (
-    <main style={{ minHeight: '100vh', background: '#f7f5ed', padding: '48px 24px', fontFamily: 'system-ui' }}>
-      <div style={{ maxWidth: 720, margin: '0 auto' }}>
-        <Link href="/" style={{ color: '#4f7b58' }}>← Back to dashboard</Link>
-        <h1 style={{ fontSize: 36, color: '#23352b', marginBottom: 8 }}>Settings</h1>
-        <p style={{ color: '#718074' }}>Account and Farm Together data connection.</p>
-
-        <section style={{ background: '#fff', border: '1px solid #e4e8dc', borderRadius: 18, padding: 24, marginTop: 24 }}>
-          <h2 style={{ color: '#23352b' }}>Steam connection</h2>
-          {loading && <p>Checking connection…</p>}
-          {!loading && user && (
-            <>
-              <p style={{ color: '#4f7b58' }}>✓ Steam account connected</p>
-              <p style={{ fontSize: 13, color: '#718074' }}>SteamID: {user.steamId}</p>
-              <p style={{ fontSize: 13, color: '#718074' }}>
-                Steam sign-in associates incoming local save snapshots with this account. It does not itself access the save files.
-              </p>
-            </>
-          )}
-          {!loading && !user && (
-            <>
-              <p style={{ color: '#8b6b38' }}>尚未连接 Steam。</p>
-              <a href="/api/auth/steam" style={{ display: 'inline-block', background: '#355b42', color: '#fff', padding: '11px 16px', borderRadius: 9, textDecoration: 'none' }}>
-                Sign in with Steam
-              </a>
-            </>
-          )}
-        </section>
-
-        <section style={{ background: '#fff', border: '1px solid #e4e8dc', borderRadius: 18, padding: 24, marginTop: 16 }}>
-          <h2 style={{ color: '#23352b' }}>Farm data status</h2>
-          <p style={{ color: '#718074' }}>
-            The Windows agent reads your original .data/.bak files, sends them to the parser, and saves a JSON snapshot for this Steam account. No JSON file needs to be created manually.
-          </p>
-          <code style={{ display: 'block', background: '#f2f4ee', padding: 12, borderRadius: 8, color: '#49604e' }}>
-            Steam save → read-only agent → parser → account snapshot → dashboard
-          </code>
-          <p style={{ fontSize: 13, color: '#718074', marginBottom: 0 }}>
-            Open <code>agent/README.md</code> for the PowerShell command and save-folder setup. The agent checks for changed saves every 30 seconds by default. Crop growth points and water are shown; harvest countdowns are not yet calculated.
-          </p>
-        </section>
-      </div>
-    </main>
-  );
+export default function SettingsPage(){
+ const [user,setUser]=useState<SessionUser>(null);const [loading,setLoading]=useState(true);const [farms,setFarms]=useState<FarmSnapshot[]>([]);const [lang,setLang]=useState<'en'|'zh'>('en');const [theme,setTheme]=useState<'light'|'dark'>('light');const [interval,setIntervalValue]=useState(30);const [saved,setSaved]=useState(false);
+ useEffect(()=>{const savedLang=localStorage.getItem('farm-lang') as 'en'|'zh'|null;const savedTheme=localStorage.getItem('farm-theme') as 'light'|'dark'|null;const savedInterval=Number(localStorage.getItem('farm-refresh-interval'));if(savedLang)setLang(savedLang);if(savedTheme)setTheme(savedTheme);if(savedInterval)setIntervalValue(savedInterval);fetch('/api/auth/me').then(r=>r.json()).then(data=>setUser(data.user)).finally(()=>setLoading(false));},[]);
+ useEffect(()=>{if(!user)return;fetch('/api/sync/snapshot').then(r=>r.ok?r.json():{farms:[]}).then(data=>setFarms(data.farms||[]));},[user]);
+ function savePreferences(){localStorage.setItem('farm-lang',lang);localStorage.setItem('farm-theme',theme);localStorage.setItem('farm-refresh-interval',String(interval));setSaved(true);setTimeout(()=>setSaved(false),1800);}
+ function logout(){fetch('/api/auth/logout',{method:'POST'}).finally(()=>{localStorage.removeItem('demo-login');window.location.href='/';});}
+ const zh=lang==='zh';
+ return <main style={{minHeight:'100vh',background:theme==='dark'?'#1c2920':'#f7f5ed',color:theme==='dark'?'#edf3ea':'#23352b',padding:'42px 24px',fontFamily:'system-ui'}}><div style={{maxWidth:820,margin:'0 auto'}}><Link href="/" style={{color:'#4f7b58'}}>← {zh?'返回 Dashboard':'Back to dashboard'}</Link><h1 style={{fontSize:36,margin:'18px 0 6px'}}>{zh?'设置':'Settings'}</h1><p style={{color:theme==='dark'?'#a8b8aa':'#718074'}}>{zh?'管理账号、农场数据来源和界面偏好。':'Manage your account, farm sources, sync behavior and preferences.'}</p>
+ <section style={card}><h2>{zh?'Steam 账号':'Steam connection'}</h2>{loading&&<p>Checking connection…</p>}{!loading&&user&&<><p style={{color:'#4f7b58'}}>✓ {zh?'Steam 已连接':'Steam account connected'}</p><p style={{fontSize:13,color:'#718074'}}>SteamID: {user.steamId}</p><p style={{fontSize:13,color:'#718074'}}>{zh?'Steam 只负责确认身份，不会直接读取本地存档。':'Steam verifies identity; it does not directly read local save files.'}</p><button onClick={logout} style={{...button,background:'#f4e3dc',color:'#8d543d'}}>{zh?'退出并切换账号':'Sign out / switch account'}</button></>}{!loading&&!user&&<><p style={{color:'#8b6b38'}}>{zh?'尚未连接 Steam。':'Steam is not connected.'}</p><a href="/api/auth/steam" style={{display:'inline-block',background:'#355b42',color:'#fff',padding:'11px 16px',borderRadius:9,textDecoration:'none'}}>{zh?'使用 Steam 登录':'Sign in with Steam'}</a></>}</section>
+ <section style={card}><h2>{zh?'农场数据':'Farm data'}</h2><p style={{color:'#718074'}}>{zh?'首次登录后，选择并导入 .data/.bak 存档。之后网页使用最近快照计算预计倒计时。':'Import a .data/.bak save once. The dashboard uses the latest snapshot and projects crop timers from the save timestamp.'}</p><Link href="/connect" style={{display:'inline-block',background:'#355b42',color:'#fff',padding:'11px 16px',borderRadius:9,textDecoration:'none'}}>{zh?'连接或导入存档':'Connect / import save'}</Link><h3 style={{marginTop:24}}>{zh?'已同步农场':'Synced farms'}</h3>{!user&&<p style={{color:'#8b978c'}}>{zh?'登录后查看。':'Sign in to view synced farms.'}</p>}{user&&farms.length===0&&<p style={{color:'#8b978c'}}>{zh?'还没有同步快照。':'No snapshots synced yet.'}</p>}{farms.map(farm=><div key={farm.farmId} style={{background:'#f2f4ee',borderRadius:10,padding:12,marginTop:8}}><b>{farm.farmId}</b><span style={{display:'block',fontSize:12,color:'#718074'}}>{farm.sourceFile} · {farm.data.crops?.length||0} crop tiles · {new Date(farm.receivedAt).toLocaleString()}</span></div>)}</section>
+ <section style={card}><h2>{zh?'同步偏好':'Sync preferences'}</h2><label style={{display:'block',margin:'12px 0',color:'#718074'}}><input type="checkbox" defaultChecked/> {zh?'显示基于存档的预计倒计时':'Show estimated timers from save timestamps'}</label><label style={{display:'block',color:'#718074'}}>{zh?'刷新间隔':'Refresh interval'} <select value={interval} onChange={e=>setIntervalValue(Number(e.target.value))} style={{marginLeft:10,padding:7,borderRadius:7,border:'1px solid #dce4d7'}}><option value={15}>15 seconds</option><option value={30}>30 seconds</option><option value={60}>60 seconds</option></select></label><p style={{fontSize:12,color:'#9aa59b'}}>{zh?'Agent 默认每 30 秒检查一次文件；刷新不会改变原始存档。':'The agent checks for changed saves; refresh never modifies the original game files.'}</p></section>
+ <section style={card}><h2>{zh?'界面偏好':'Interface preferences'}</h2><div style={{display:'flex',gap:10,flexWrap:'wrap'}}><button onClick={()=>setLang(lang==='en'?'zh':'en')} style={{...button,background:'#eef4eb',color:'#4f7b58'}}>{zh?'切换 English':'切换中文'}</button><button onClick={()=>setTheme(theme==='light'?'dark':'light')} style={{...button,background:'#eef4eb',color:'#4f7b58'}}>{theme==='light'?'Dark mode':'Light mode'}</button><button onClick={savePreferences} style={{...button,background:'#355b42',color:'#fff'}}>{saved?(zh?'已保存':'Saved'):(zh?'保存偏好':'Save preferences')}</button></div></section>
+ <p style={{fontSize:12,color:'#9aa59b',marginTop:22}}>{zh?'数据源：Steam 身份 + 本地只读存档解析。当前本地快照存储适合测试，Vercel 正式部署前需要数据库。':'Source: Steam identity + read-only local save parsing. Local snapshot storage is for testing; Vercel production needs a database.'}</p></div></main>;
 }

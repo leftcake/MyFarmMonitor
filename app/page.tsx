@@ -5,6 +5,8 @@ import { BarChart3, Bell, ChevronRight, Coins, Home, Map as FarmMap, Menu, Moon,
 import { demoFarms, demoUser, Farm, User } from '../lib/domain';
 import { farmTogetherCatalog, formatGrowTime } from '../lib/farm-together-catalog';
 import './login.css';
+import './summary.css';
+import './summary-details.css';
 
 const demoCrops = [['Golden Wheat', '🌾', 100, 'Ready now', '#e8b758'], ['Blueberry Bush', '🫐', 82, '18m 42s', '#7892c7'], ['Sunflower', '🌻', 54, '2h 11m', '#e7b34f']] as const;
 const nav: Array<[string, any]> = [['Overview', Home], ['Crop Monitor', Sprout], ['Farm Map', FarmMap], ['Schedule', BarChart3], ['Resources', Package], ['Analytics', TrendingUp], ['Import Data', Upload]];
@@ -14,7 +16,7 @@ const cropNames: Record<string, [string, string, string]> = {
   CropCarrot: ['Carrot', '🥕', '#e78e50'], CropLettuce: ['Lettuce', '🥬', '#7eaa75'], CropBlueberry: ['Blueberry', '🫐', '#7892c7'],
 };
 type CropSnapshot = { cropId: string; cropState?: number; growthPoints?: number; remainingSeconds?: number };
-type SavedSnapshot = { farmId: string; sourceFile: string; receivedAt: string; data: { farmLevel?: number; coins?: number; crops: CropSnapshot[]; readyCropCount?: number } };
+type SavedSnapshot = { farmId: string; sourceFile: string; receivedAt: string; data: { farmLevel?: number; coins?: number; bills?: number; medals?: number; season?: number; nextSeasonChange?: number; saveDate?: string; resourceCount?: number; buildingCount?: number; crops: CropSnapshot[]; readyCropCount?: number } };
 
 function Stat({ icon: Icon, label, value, sub, color }: { icon: any; label: string; value: string; sub: string; color: string }) {
   return <div className="stat"><div className="stat-icon" style={{ background: color }}><Icon size={18} /></div><div><p>{label}</p><strong>{value}</strong><small>{sub}</small></div></div>;
@@ -39,11 +41,12 @@ function App() {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
+  useEffect(() => { if (active === 'Settings') window.location.href = '/settings'; }, [active]);
 
   useEffect(() => {
+    if (localStorage.getItem('demo-login') === 'true') { setUser(demoUser); return; }
     fetch('/api/auth/me').then(response => response.json()).then(data => {
       if (data.user) setUser({ id: data.user.steamId, steamId: data.user.steamId, displayName: `Steam user ${data.user.steamId.slice(-4)}` });
-      else if (localStorage.getItem('demo-login')) setUser(demoUser);
     });
   }, []);
 
@@ -76,9 +79,15 @@ function App() {
             ownerId: user.id,
             name: snapshot.farmId.replace(/[_-]/g, ' '),
             level: snapshot.data.farmLevel || 0,
+            season: snapshot.data.season,
+            nextSeasonChange: snapshot.data.nextSeasonChange,
+            bills: snapshot.data.bills,
+            medals: snapshot.data.medals,
+            resourceCount: snapshot.data.resourceCount,
+            buildingCount: snapshot.data.buildingCount,
             planted: snapshot.data.crops.length,
             ready: snapshot.data.readyCropCount ?? snapshot.data.crops.filter(crop => (crop as CropSnapshot & { cropState?: number }).cropState === 1).length,
-            snapshotAt: snapshot.receivedAt,
+            snapshotAt: snapshot.data.saveDate || snapshot.receivedAt,
             cropCounts: Array.from(grouped, ([id, value]) => ({ id, count: value.count, growthPoints: value.growthPoints, maxGrowthPoints: value.maxGrowthPoints, progressPercent: farmTogetherCatalog[id] ? Math.min(100, Math.round((value.growthPoints / value.count / (farmTogetherCatalog[id].growMinutes * 60)) * 100)) : (value.maxGrowthPoints ? Math.min(100, Math.round((value.growthPoints / value.count / value.maxGrowthPoints) * 100)) : 0), ...(value.hasRemaining ? { remainingSeconds: Math.round(value.remainingSeconds / value.count) } : {}) })).sort((a, b) => b.count - a.count),
             value: (snapshot.data.coins || 0).toLocaleString(),
             visibility: 'local' as const,
@@ -145,7 +154,7 @@ function App() {
         <div className="stat-grid"><Stat icon={Sprout} label={text.planted} value={String(farm.planted)} sub={zh ? '每一格土地算一块' : 'Each planted grid cell'} color="#dcebd7" /><Stat icon={Zap} label={text.ready} value={readyValue} sub={isSaveSnapshot ? (zh ? '按存档状态统计' : 'From saved crop state') : text.readyNow} color="#f8e9bd" /><Stat icon={TrendingUp} label={isSaveSnapshot ? (zh ? '农作物种类' : 'Crop types') : text.growing} value={isSaveSnapshot ? String(farm.cropCounts?.length || 0) : String(farm.growing)} sub={isSaveSnapshot ? (zh ? '按作物名称汇总' : 'Grouped by crop name') : text.stillGrowing} color="#e5e9f7" /><Stat icon={Coins} label={text.coins} value={farm.value} sub={isSaveSnapshot ? text.fromSave : text.acrossFarm} color="#f1ded2" /></div>
         <div className="dashboard-grid">
           <section className="card crops-card"><div className="card-head"><div><p className="eyebrow">FIELD REPORT · {farm.name.toUpperCase()}</p><h3>{isSaveSnapshot ? '已种植作物' : 'Ready to harvest'} <span className="badge gold">{isSaveSnapshot ? `${farm.planted} 格土地` : `${farm.ready} crops`}</span></h3>{isSaveSnapshot && <p className="muted">进度条使用游戏资源中的 GrowTime 阈值计算；浇水和洒水器会改变达到阈值的速度，剩余时间仍需继续接入游戏的运行时修正。</p>}</div></div><div className="crop-list">{cropRows.map(crop => <div className="crop-row" key={crop.name}><div className="crop-emoji" style={{ background: `${crop.color}22` }}>{crop.emoji}</div><div className="crop-info"><b>{crop.name}</b><span>{isSaveSnapshot ? `${crop.count} 格 · ${crop.info}` : crop.info}</span></div><div className="crop-progress"><div><span>{isSaveSnapshot ? `${crop.progressPercent}% 生长进度` : `${crop.count}% grown`}</span><small>{isSaveSnapshot ? '游戏阈值' : 'estimated'}</small></div><div className="progress"><i style={{ width: `${isSaveSnapshot ? crop.progressPercent : crop.count}%`, background: crop.color }} /></div></div><button className="round-btn">↗</button></div>)}</div>{!isSaveSnapshot && <button className="harvest-btn"><Sprout size={17} /> Harvest all ready crops <span>{farm.ready}</span></button>}</section>
-          <section className="card revenue-card"><div className="card-head"><div><p className="eyebrow">FARM SUMMARY</p><h3>{isSaveSnapshot ? 'Farm coins' : 'Harvest revenue'}</h3></div></div><div className="revenue-total"><b>{farm.value}</b><span>{isSaveSnapshot ? 'coins in save' : 'estimated coins'}</span></div><div className="chart"><div className="fake-chart">▁▃▂▅▄▇▆</div></div></section>
+          <section className="card revenue-card farm-summary-card"><div className="card-head"><div><p className="eyebrow">FARM SUMMARY</p><h3>{isSaveSnapshot ? 'Farm status' : 'Farm overview'}</h3></div><span className="badge">{isSaveSnapshot ? 'CONFIRMED SAVE' : 'DEMO DATA'}</span></div><div className="summary-primary"><div><small>Farm level</small><b>{farm.level}</b></div><div><small>Season</small><b>{isSaveSnapshot && farm.season !== undefined ? ['Spring','Summer','Autumn','Winter'][farm.season] || `Season ${farm.season}` : '—'}</b></div><div><small>Coins</small><b>{farm.value}</b></div></div><div className="summary-details"><span>💳 Bills <b>{farm.bills ?? '—'}</b></span><span>🏅 Medals <b>{farm.medals ?? '—'}</b></span><span>🏗 Buildings <b>{farm.buildingCount ?? '—'}</b></span><span>📦 Resources <b>{farm.resourceCount ?? '—'}</b></span><span>🌱 Crop tiles <b>{farm.planted}</b></span><span>🕒 Saved <b>{farm.snapshotAt ? new Date(farm.snapshotAt).toLocaleString() : '—'}</b></span></div><div className="summary-note">{isSaveSnapshot ? 'Values confirmed from the latest Farm Together save. Crop timers are projected from its save timestamp.' : 'Demo values are illustrative until a Farm Together save is connected.'}</div></section>
         </div>
         <div className="bottom-grid"><section className="card activity-card"><div className="card-head"><div><p className="eyebrow">FARM LOG</p><h3>{isSaveSnapshot ? 'Save sync' : 'Recent activity'}</h3></div></div>{isSaveSnapshot ? <div className="activity"><span>💾</span><div><b>{farm.name} synced</b><small>Parsed crop tiles from the local save</small></div><time>{farm.lastSyncedAt}</time></div> : [['🌾', 'Wheat harvest collected', '+1,240 coins'], ['💧', '12 crops watered', 'Growth boosted'], ['🏡', 'Barn upgraded to level 3', 'New storage: +50']].map(item => <div className="activity" key={item[1]}><span>{item[0]}</span><div><b>{item[1]}</b><small>{item[2]}</small></div><time>Today</time></div>)}</section><section className="card distribution"><div className="card-head"><div><p className="eyebrow">FIELD MIX</p><h3>Crop distribution</h3></div></div><div className="donut"><div className="donut-hole"><b>{farm.planted}</b><span>total</span></div></div></section></div>
         <footer><span><span className="green-dot" /> {user.isDemo ? 'Demo data mode' : 'Steam identity connected'}</span><span>Current farm: {farm.name}</span></footer>

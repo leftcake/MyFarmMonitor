@@ -40,3 +40,18 @@ The agent checks every 30 seconds by default. To change that, add `-IntervalSeco
 ## Parsed fields and limits
 
 The current parser extracts farm level, coins, save time, crop IDs, per-tile local coordinates, growth points, and water levels. It uses the installed game's crop thresholds and applies the water, weather, and season estimate. Sprinkler acceleration is deliberately excluded and documented as a later enhancement. Snapshots are stored as local JSON; they are not yet backed by a production database.
+
+## Install hidden auto-sync
+
+After confirming the visible agent works, install it as a hidden Windows logon task:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\install-agent.ps1 -ApiUrl 'http://localhost:3000' -SessionCookie 'farm_monitor_session=PASTE_SESSION_VALUE_HERE' -SaveDirectory 'C:\path\to\Farms'
+```
+
+It runs without an open PowerShell window, watches modification times, and uploads after Farm Together writes a new save—normally when you exit the game. Remove it with:
+
+```powershell
+Unregister-ScheduledTask -TaskName 'MyFarmMonitor Sync Agent' -Confirm:$false
+```

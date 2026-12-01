@@ -3,7 +3,7 @@ export type FarmRole = 'owner' | 'viewer' | 'harvest_only' | 'plant_and_harvest'
 export type DataSource = 'demo' | 'json' | 'save_file';
 
 export interface User { id: string; steamId?: string; displayName: string; avatar?: string; isDemo?: boolean; }
-export interface Farm { id: string; ownerId: string; name: string; level: number; planted: number; ready?: number; growing?: number; snapshotAt?: string; cropCounts?: Array<{ id: string; count: number; growthPoints: number; maxGrowthPoints: number; progressPercent: number; remainingSeconds?: number }>; value: string; estimatedValue?: string; visibility: FarmVisibility; source: DataSource; lastSyncedAt: string; }
+export interface Farm { id: string; ownerId: string; name: string; level: number; planted: number; ready?: number; growing?: number; snapshotAt?: string; cropCounts?: Array<{ id: string; count: number; growthPoints: number; maxGrowthPoints: number; progressPercent: number; remainingSeconds?: number }>; season?: number; nextSeasonChange?: number; bills?: number; medals?: number; resourceCount?: number; buildingCount?: number; value: string; estimatedValue?: string; visibility: FarmVisibility; source: DataSource; lastSyncedAt: string; }
 export interface FarmAccess { farmId: string; userId: string; role: FarmRole; canView: boolean; canHarvest: boolean; canPlant: boolean; canBuild: boolean; }
 
 export const demoUser: User = { id: 'user-jordan', displayName: 'Jordan Smith', isDemo: true };

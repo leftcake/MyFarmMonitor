@@ -1,7 +1,5 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
-import path from 'node:path';
 import type { ParsedFarmSave } from './farm-together-parser';
+import { prisma } from './prisma';
 
 export type SavedFarmSnapshot = {
   farmId: string;
@@ -10,40 +8,17 @@ export type SavedFarmSnapshot = {
   data: ParsedFarmSave;
 };
 
-function storageDirectory(steamId: string) {
-  const userKey = createHash('sha256').update(steamId).digest('hex');
-  return path.join(process.cwd(), '.farm-monitor-data', userKey);
-}
-
-function safeFarmId(farmId: string) {
-  const safe = farmId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
-  if (!safe) throw new Error('Invalid farmId');
-  return safe;
-}
-
 export async function saveFarmSnapshot(steamId: string, snapshot: SavedFarmSnapshot) {
-  const directory = storageDirectory(steamId);
-  await mkdir(directory, { recursive: true });
-  const target = path.join(directory, `${safeFarmId(snapshot.farmId)}.json`);
-  const temporary = `${target}.${randomUUID()}.tmp`;
-  await writeFile(temporary, JSON.stringify(snapshot), 'utf8');
-  await rename(temporary, target);
-  return snapshot;
+  await prisma.user.upsert({ where: { steamId }, update: {}, create: { id: steamId, steamId } });
+  const saved = await prisma.farmSnapshot.upsert({
+    where: { userId_farmId: { userId: steamId, farmId: snapshot.farmId } },
+    update: { sourceFile: snapshot.sourceFile, savedAt: snapshot.data.saveDate ? new Date(snapshot.data.saveDate) : null, receivedAt: new Date(snapshot.receivedAt), data: snapshot.data as object },
+    create: { userId: steamId, farmId: snapshot.farmId, sourceFile: snapshot.sourceFile, savedAt: snapshot.data.saveDate ? new Date(snapshot.data.saveDate) : null, receivedAt: new Date(snapshot.receivedAt), data: snapshot.data as object },
+  });
+  return { ...snapshot, receivedAt: saved.receivedAt.toISOString() };
 }
 
 export async function listFarmSnapshots(steamId: string): Promise<SavedFarmSnapshot[]> {
-  const directory = storageDirectory(steamId);
-  let names: string[];
-  try {
-    names = await readdir(directory);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
-    throw error;
-  }
-
-  const snapshots = await Promise.all(names.filter(name => name.endsWith('.json')).map(async name => {
-    const content = await readFile(path.join(directory, name), 'utf8');
-    return JSON.parse(content) as SavedFarmSnapshot;
-  }));
-  return snapshots.sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
+  const rows = await prisma.farmSnapshot.findMany({ where: { userId: steamId }, orderBy: { receivedAt: 'desc' } });
+  return rows.map(row => ({ farmId: row.farmId, sourceFile: row.sourceFile, receivedAt: row.receivedAt.toISOString(), data: row.data as unknown as ParsedFarmSave }));
 }

@@ -71,7 +71,9 @@ export async function POST(request: NextRequest) {
     const snapshot = await saveFarmSnapshot(steamId, {
       farmId,
       sourceFile,
-      receivedAt: new Date().toISOString(),
+      // Use the game's SaveDate as the clock baseline. receivedAt is only the
+      // server ingestion time; the dashboard must project growth from the save.
+      receivedAt: data.saveDate || new Date().toISOString(),
       data,
     });
     return NextResponse.json({ accepted: true, status: 'saved', farmId, receivedAt: snapshot.receivedAt, cropTiles: data.crops.length });
