@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSession } from '../../../../../lib/session';
 
-const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-
 export async function GET(request: NextRequest) {
   const incoming = new URL(request.url);
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || incoming.origin;
   const claimedId = incoming.searchParams.get('openid.claimed_id');
   if (!claimedId?.startsWith('https://steamcommunity.com/openid/id/')) {
     return NextResponse.redirect(`${appUrl}/?authError=invalid_steam_identity`);

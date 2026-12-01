@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 
-const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-
-export async function GET() {
+export async function GET(request: Request) {
+  const requestOrigin = new URL(request.url).origin;
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || requestOrigin;
   const params = new URLSearchParams({
     'openid.ns': 'http://specs.openid.net/auth/2.0',
     'openid.mode': 'checkid_setup',
